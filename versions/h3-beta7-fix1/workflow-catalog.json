@@ -34,5 +34,32 @@
     "ui": "workflows/04 Standard 20-step - Text to Video.json",
     "api": "api/h3-beta7-fix1_standard_t2v.json",
     "experimental": false
+  },
+  {
+    "name": "h3-beta7-fix1_eros_t2a",
+    "title": "05 Eros - Text to Audio",
+    "mode": "eros",
+    "task": "t2a",
+    "ui": "workflows/05 Eros - Text to Audio.json",
+    "api": "api/h3-beta7-fix1_eros_t2a.json",
+    "experimental": true
+  },
+  {
+    "name": "h3-beta7-fix1_eros_a2v",
+    "title": "06 Eros - Audio to Video",
+    "mode": "eros",
+    "task": "a2v",
+    "ui": "workflows/06 Eros - Audio to Video.json",
+    "api": "api/h3-beta7-fix1_eros_a2v.json",
+    "experimental": true
+  },
+  {
+    "name": "h3-beta7-fix1_eros_v2v",
+    "title": "07 Eros - Reference Video to Video",
+    "mode": "eros",
+    "task": "v2v",
+    "ui": "workflows/07 Eros - Reference Video to Video.json",
+    "api": "api/h3-beta7-fix1_eros_v2v.json",
+    "experimental": true
   }
 ]

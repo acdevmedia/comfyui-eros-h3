@@ -8,6 +8,11 @@ S={
  'ACDEVVideoControls':({'image':'IMAGE'},['INT','INT','INT','FLOAT','STRING','STRING']),
  'ImageScale':({'image':'IMAGE'},['IMAGE']),
  'ACDEVRandomSeed':({},['INT']),
+ 'ACDEVFreshSeed':({},['INT']),
+ 'LoadAudio':({},['AUDIO']), 'LoadVideo':({},['VIDEO']),
+ 'SaveAudioAdvanced':({'audio':'AUDIO'},['AUDIO']),
+ 'ACDEVH3ReferenceVideo':({'clip':'CLIP','vae':'VAE','audio_vae':'VAE','video':'VIDEO','width':'INT','height':'INT','length':'INT'},['CONDITIONING','LATENT']),
+ 'MiniMaxH3AddGuide':({'positive':'CONDITIONING','audio_vae':'VAE','audio':'AUDIO','latent':'LATENT'},['CONDITIONING']),
  'PrimitiveStringMultiline':({},['STRING']),
  'ACDEVWanTurboSigmas':({},['SIGMAS']),
  'UNETLoader':({},['MODEL']), 'CLIPLoader':({},['CLIP']), 'VAELoader':({},['VAE']),
@@ -52,6 +57,8 @@ class Graph:
    'ACDEVVideoControls':['family','width','height','duration','exact_frame','prompt','negative_prompt'],
    'ImageScale':['upscale_method','width','height','crop'],
    'UNETLoader':['unet_name','weight_dtype'],'CLIPLoader':['clip_name','type','device'],'VAELoader':['vae_name'],
+   'LoadVideo':['file'],'LoadAudio':['audio'],'SaveAudioAdvanced':['filename_prefix','format'],
+   'ACDEVH3ReferenceVideo':['prompt'],'MiniMaxH3AddGuide':['frame_idx'],
    'LoadImage':['image'],'CLIPTextEncode':['text'],'LoraLoaderModelOnly':['lora_name','strength_model'],
    'ModelSamplingSD3':['shift'],'MiniMaxH3SigmaShift':['shift_video','shift_audio'],
    'ModelAttentionBackend':['attention'],
@@ -87,17 +94,20 @@ class Graph:
 #   02 · Shot settings       -> subgraph node holding the whole pipeline; shows width,
 #                               height, duration, seed, steps, CFG and negative prompt
 #   03 · Your video          -> MP4 saver (records the seed actually used)
-OUTSIDE=('PrimitiveStringMultiline','LoadImage','ACDEVSaveVideo')
+OUTSIDE=('PrimitiveStringMultiline','LoadImage','LoadVideo','LoadAudio','SaveAudioAdvanced','ACDEVSaveVideo')
 # (inner node, widget, label) in panel order; skipped when the node is absent (e.g. WAN).
 PROMOTE=[('ACDEVVideoControls','width','Width'),('ACDEVVideoControls','height','Height'),
  ('ACDEVVideoControls','duration','Duration (seconds)'),('ACDEVVideoControls','exact_frame','Exact Frame'),('ACDEVRandomSeed','seed','Seed'),
  ('BasicScheduler','steps','Steps'),('CFGGuider','cfg','CFG'),
  ('ACDEVVideoControls','negative_prompt','Negative prompt (used when CFG > 1)')]
 WIDGET_TYPES={'exact_frame':'BOOLEAN','width':'INT','height':'INT','duration':'FLOAT','seed':'INT','steps':'INT','cfg':'FLOAT','negative_prompt':'STRING'}
-LINKED={'STRING':('prompt','Prompt — describe the shot'),'IMAGE':('reference_image','Starting image — upload your own')}
-OUT_NAMES={'VIDEO':'video','INT':'seed'}
+LINKED={'AUDIO':('guide_audio','Guide audio'),'VIDEO':('reference_video','Reference video'),'STRING':('prompt','Prompt — describe the shot'),'IMAGE':('reference_image','Starting image — upload your own')}
+OUT_NAMES={'AUDIO':'audio','VIDEO':'video','INT':'seed'}
 PANELS={'PrimitiveStringMultiline':('01 · Describe your shot','#28524d','#172f2c',[0,100],[480,220]),
  'LoadImage':('Starting image','#334c63','#1b2b3b',[0,380],[480,680]),
+ 'LoadAudio':('Guide audio','#334c63','#1b2b3b',[0,380],[480,300]),
+ 'LoadVideo':('Reference video','#334c63','#1b2b3b',[0,380],[480,480]),
+ 'SaveAudioAdvanced':('03 · Your audio','#3c5540','#223025',[1120,100],[580,300]),
  'outer':('02 · Shot settings','#484661','#29283d',[540,100],[520,960]),
  'ACDEVSaveVideo':('03 · Your video','#3c5540','#223025',[1120,100],[580,960])}
 def subgraph_ui(g,name,subgraph_name):
@@ -171,11 +181,11 @@ def subgraph_ui(g,name,subgraph_name):
   inputs=sg_inputs,outputs=sg_outputs,widgets=[],nodes=[nodes[i] for i in inner],groups=[],links=sorted(inner_links,key=lambda l:l['id']),extra={})
  note=[] if 'BlockSparseAttention' not in json.dumps(g.api) else [dict(id=sid+1,type='MarkdownNote',title='About speed and length',color='#432',bgcolor='#653',
   pos=[1760,100],size=[560,960],flags={},order=3,mode=0,inputs=[],outputs=[],properties={},widgets_values=[speed_note()])]  # UI only: not in the executed graph
- return dict(id=str(uuid.uuid5(ns,name+'/workflow')),revision=0,last_node_id=sid+len(note),last_link_id=next_link[0],nodes=[n for n in nodes_out if n['type']!='ACDEVSaveVideo']+[outer]+[n for n in nodes_out if n['type']=='ACDEVSaveVideo']+note,links=sorted(top_links),groups=[],
+ return dict(id=str(uuid.uuid5(ns,name+'/workflow')),revision=0,last_node_id=sid+len(note),last_link_id=next_link[0],nodes=[n for n in nodes_out if n['type'] not in ('ACDEVSaveVideo','SaveAudioAdvanced')]+[outer]+[n for n in nodes_out if n['type'] in ('ACDEVSaveVideo','SaveAudioAdvanced')]+note,links=sorted(top_links),groups=[],
   definitions=dict(subgraphs=[definition]),config={},extra=dict(ds=dict(scale=0.75,offset=[40,20])),version=0.4)
 def slot(ref,n):return [ref[0],n]
 LABELS={'eros':'Eros','standard':'Standard 20-step','turbo':'Turbo','t2v-turbo':'Turbo','t2v':'Standard 20-step','remix':'Remix'}
-TASKS={'i2v':'Image to Video','t2v':'Text to Video'}
+TASKS={'i2v':'Image to Video','t2v':'Text to Video','t2a':'Text to Audio','a2v':'Audio to Video','v2v':'Reference Video to Video'}
 # Training-free Sol-Attn sparse attention. Stays dense for the first 20% of the noise schedule
 # (Eros: steps 1-2 of 8, which set composition and motion) and below 12,288 tokens.
 SPARSE={'selection':'sol-attn','selection.tau':1.3,'start_percent':0.2,'end_percent':1.0,'dense_blocks':'',
@@ -189,16 +199,17 @@ for project,version,modes in [('EROSH3-SETUP', 'h3-beta7-fix1', ['eros', 'standa
  root=ROOT;v=root/'versions'/version;profile=json.loads((v/'profile.json').read_text());catalog=[]
  for sub in ('workflows','api'):
   for old in (v/sub).glob('*.json'):old.unlink()  # renamed files must not linger
- for mode in modes:
-  for task in (['i2v', 't2v'] if project=='EROSH3-SETUP' else (['t2v'] if mode.startswith('t2v') else ['i2v'])):
+ jobs=[(mode,task) for mode in modes for task in ('i2v','t2v')]
+ for mode,task in jobs + [('eros','t2a'),('eros','a2v'),('eros','v2v')]:
+   media_task=task in ('t2a','a2v','v2v')
    wan=project=='WAN-SETUP';g=Graph();active=[m for m in profile['models'] if mode in m['modes'] or 'all' in m['modes']]
    def file(d,fragment=''):return next(pathlib.Path(m['file']).name for m in active if m['directory']==d and fragment in m['file'])
-   prm=g.add('PrimitiveStringMultiline',dict(value=PROMPT),'01 · Describe your shot')
+   prm=g.add('PrimitiveStringMultiline',dict(value={'t2a':'Rain patters on a tin roof. Distant thunder rolls slowly from left to right.','a2v':'A close shot of a performer moving in time with the supplied audio.','v2v':'Follow the motion and camera framing in <Video 1>, in warm evening light.'}.get(task,PROMPT)),'01 · Describe your shot')
    image=g.add('LoadImage',dict(image='reference.png'),'Starting image') if task=='i2v' else None
    ctrl=g.add('ACDEVVideoControls',dict(**({'image':image} if image else {}),family='wan' if wan else 'h3',width=832 if wan else 1024,height=480 if wan else 576,duration=5.0 if wan else 30.0,exact_frame=False,prompt=prm,negative_prompt='low quality, blurry, overexposed, static frame, frozen motion, temporal flicker, jitter, distorted anatomy, extra limbs, malformed hands, duplicated subjects, text, subtitles, watermark, compression artifacts'))
    if image:image=g.add('ImageScale',dict(image=image,upscale_method='lanczos',width=ctrl,height=slot(ctrl,1),crop='center'),'Fit starting image to frame')
    # Separate node so only sampling re-runs per job; prompt/image encodes stay cached.
-   seed=g.add('ACDEVRandomSeed',dict(seed=0),'Seed')
+   seed=g.add('ACDEVFreshSeed',{},'Random seed per run') if media_task else g.add('ACDEVRandomSeed',dict(seed=0),'Seed')
    clip=g.add('CLIPLoader',dict(clip_name=file('text_encoders'),type='wan' if wan else 'minimax',device='default'))
    vae=g.add('VAELoader',dict(vae_name=file('vae','wan_' if wan else 'video_vae')))
    # H3: Comfy-Org's I2V template samples every path guidance-free, so standard
@@ -207,7 +218,16 @@ for project,version,modes in [('EROSH3-SETUP', 'h3-beta7-fix1', ['eros', 'standa
    if not wan:
     # H3 keyframes and Qwen3-VL image tokens live in the conditioning, so the
     # CFG negative must carry the same reference image as the positive.
-    neg=g.add('MiniMaxH3ImageToVideo',dict(clip=clip,vae=vae,prompt=slot(ctrl,5),width=ctrl,height=slot(ctrl,1),length=slot(ctrl,2),**({'first_frame':image} if image else {})),'Negative prompt')
+    encoder='MiniMaxH3ImageToVideo'
+    av=None
+    conditioning=dict(clip=clip,vae=vae,prompt=None,width=ctrl,height=slot(ctrl,1),length=slot(ctrl,2))
+    if image:conditioning['first_frame']=image
+    if task in ('a2v','v2v'):
+     av=g.add('VAELoader',dict(vae_name=file('vae','audio')))
+    if task=='v2v':
+     encoder='ACDEVH3ReferenceVideo'
+     conditioning.update(video=g.add('LoadVideo',dict(file='reference.mp4')),audio_vae=av)
+    neg=g.add(encoder,{**conditioning,"prompt":slot(ctrl,5)},'Negative prompt')
    else:
     neg=g.add('CLIPTextEncode',dict(clip=clip,text=slot(ctrl,5)),'Negative prompt (inactive at CFG 1)' if not (wan and mode in ('standard','t2v','turbo','t2v-turbo')) else 'Negative prompt')
    if wan:
@@ -244,22 +264,34 @@ for project,version,modes in [('EROSH3-SETUP', 'h3-beta7-fix1', ['eros', 'standa
      for i,m in enumerate(models):
       latent=g.add('KSamplerAdvanced',dict(model=m,add_noise='enable' if i==0 else 'disable',noise_seed=seed,steps=steps,cfg=cfg,sampler_name='euler',scheduler='simple',positive=positive,negative=negative,latent_image=latent,start_at_step=0 if i==0 else split,end_at_step=split if i==0 else steps,return_with_leftover_noise='enable' if i==0 else 'disable'))
    else:
-    cond=g.add('MiniMaxH3ImageToVideo',dict(clip=clip,vae=vae,prompt=slot(ctrl,4),width=ctrl,height=slot(ctrl,1),length=slot(ctrl,2),**({'first_frame':image} if image else {})))
+    cond=g.add(encoder,{**conditioning,"prompt":slot(ctrl,4)})
+    positive=cond
+    if task=='a2v':
+     guide_audio=dict(audio=g.add('LoadAudio',dict(audio='guide.wav')),audio_vae=av,latent=slot(cond,1),frame_idx=0)
+     positive=g.add('MiniMaxH3AddGuide',dict(positive=cond,**guide_audio))
+     neg=g.add('MiniMaxH3AddGuide',dict(positive=neg,**guide_audio))
     m=g.add('UNETLoader',dict(unet_name=file('diffusion_models'),weight_dtype='default'))
     # 10Eros has its eight-step turbo merged in and base H3 standard samples without one: no LoRA on any H3 path.
     m=g.add('MiniMaxH3SigmaShift',dict(model=m,shift_video=12.0,shift_audio=3.0))
     # Speed defaults (see SPEED_NOTE): same chain as Comfy-Org's FastH3 template.
     m=g.add('ModelAttentionBackend',dict(model=m,attention='comfy kitchen attention'),'Fast attention (int8)')
     m=g.add('BlockSparseAttention',{'model':m,**SPARSE},'Sparse attention (long clips)')
-    guide=g.add('CFGGuider',dict(model=m,positive=cond,negative=neg,cfg=h3_cfg))
+    guide=g.add('CFGGuider',dict(model=m,positive=positive,negative=neg,cfg=h3_cfg))
     sampler=g.add('KSamplerSelect',dict(sampler_name='euler' if mode=='eros' else 'res_multistep'))
     sig=g.add('BasicScheduler',dict(model=m,scheduler='simple',steps=20 if mode=='standard' else 8,denoise=1.0));noise=g.add('RandomNoise',dict(noise_seed=seed))
     latent=g.add('SamplerCustomAdvanced',dict(noise=noise,guider=guide,sampler=sampler,sigmas=sig,latent_image=slot(cond,1)))
-   video=g.add('VAEDecode',dict(samples=latent,vae=vae))
-   cv=dict(images=video,fps=slot(ctrl,3))
+   cv={}
+   if task!='t2a':
+    video=g.add('VAEDecode',dict(samples=latent,vae=vae))
+    cv=dict(images=video,fps=slot(ctrl,3))
    if not wan:
-    av=g.add('VAELoader',dict(vae_name=file('vae','audio')));audio=g.add('VAEDecodeAudio',dict(samples=latent,vae=av));cv['audio']=audio
-   result=g.add('CreateVideo',cv);g.add('ACDEVSaveVideo',dict(video=result,filename_prefix=f'video/{version}/{mode}/{task}',seed=seed))
+    av=av or g.add('VAELoader',dict(vae_name=file('vae','audio')))
+    audio=g.add('VAEDecodeAudio',dict(samples=latent,vae=av))
+    cv['audio']=audio
+   if task=='t2a':
+    g.add('SaveAudioAdvanced',dict(audio=audio,filename_prefix=f'audio/{version}/{mode}/{task}',format='flac'))
+   else:
+    result=g.add('CreateVideo',cv);g.add('ACDEVSaveVideo',dict(video=result,filename_prefix=f'video/{version}/{mode}/{task}',seed=seed))
    name=f'{version}_{mode}_{task}';number=len(catalog)+1;title=f'{LABELS[mode]} - {TASKS[task]}'
    ui_file=f'{number:02d} {title}.json';g.write(v,name,ui_file,f'Shot settings — {TASKS[task]} — {LABELS[mode]}')
    catalog.append(dict(name=name,title=f'{number:02d} {title}',mode=mode,task=task,ui=f'workflows/{ui_file}',api=f'api/{name}.json',experimental=mode in ('eros','remix')))

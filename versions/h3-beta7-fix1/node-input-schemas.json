@@ -229,5 +229,75 @@
       "selection",
       "start_percent"
     ]
+  },
+  "ACDEVFreshSeed": {
+    "allowed": [],
+    "required": []
+  },
+  "ACDEVH3ReferenceVideo": {
+    "allowed": [
+      "audio_vae",
+      "clip",
+      "height",
+      "length",
+      "prompt",
+      "vae",
+      "video",
+      "width"
+    ],
+    "required": [
+      "audio_vae",
+      "clip",
+      "height",
+      "length",
+      "prompt",
+      "vae",
+      "video",
+      "width"
+    ]
+  },
+  "LoadAudio": {
+    "allowed": [
+      "audio"
+    ],
+    "required": [
+      "audio"
+    ]
+  },
+  "LoadVideo": {
+    "allowed": [
+      "file"
+    ],
+    "required": [
+      "file"
+    ]
+  },
+  "MiniMaxH3AddGuide": {
+    "allowed": [
+      "audio",
+      "audio_vae",
+      "frame_idx",
+      "image",
+      "latent",
+      "positive",
+      "vae"
+    ],
+    "required": [
+      "frame_idx",
+      "latent",
+      "positive"
+    ]
+  },
+  "SaveAudioAdvanced": {
+    "allowed": [
+      "audio",
+      "filename_prefix",
+      "format"
+    ],
+    "required": [
+      "audio",
+      "filename_prefix",
+      "format"
+    ]
   }
 }

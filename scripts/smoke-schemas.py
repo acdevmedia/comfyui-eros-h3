@@ -35,7 +35,7 @@ try:
     if isinstance(value,list):
      actual=schemas[graph[value[0]]['class_type']]['output'][value[1]]
      assert expected==actual or expected=='*',(path,kind,name,expected,actual)
-    elif isinstance(expected,list) and name not in ('unet_name','clip_name','vae_name','lora_name','image') and not (kind=='ModelAttentionBackend' and name=='attention'):  # backend list depends on the GPU; unknown names fall back to PyTorch
+    elif isinstance(expected,list) and name not in ('unet_name','clip_name','vae_name','lora_name','image') and (kind,name) not in {('LoadVideo','file'),('LoadAudio','audio')} and not (kind=='ModelAttentionBackend' and name=='attention'):  # backend list depends on the GPU; unknown names fall back to PyTorch
      assert value in expected,(path,kind,name,value,expected)
   print('Schema OK:',path.name)
  assert 'ACDEVVideoControls' in schemas and 'ACDEVSaveVideo' in schemas,'ACDEV custom nodes did not load'

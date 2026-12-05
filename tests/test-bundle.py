@@ -51,6 +51,30 @@ class BundleTests(unittest.TestCase):
   r=video.RandomSeed();a,b=r.run(0)[0],r.run(0)[0];self.assertNotEqual(a,b);self.assertTrue(0<a<=video.MAX_SEED)
   self.assertEqual(r.run(123),(123,));self.assertTrue(math.isnan(r.IS_CHANGED(seed=0)));self.assertEqual(r.IS_CHANGED(seed=7),7)
   spec=r.INPUT_TYPES()['required']['seed'][1];self.assertEqual(spec['max'],2**64-1);self.assertNotIn('control_after_generate',spec)  # seed-controls.js randomizes before queue
+ def test_media_jobs_always_draw_a_seed(self):
+  seed=video.FreshSeed()
+  self.assertEqual(seed.INPUT_TYPES()['required'],{})
+  self.assertTrue(math.isnan(seed.IS_CHANGED()))
+  self.assertNotEqual(seed.run(),seed.run())
+
+ def test_media_routes(self):
+  directory=next((ROOT/'versions').iterdir())
+  def graph(task):
+   return json.loads(next((directory/'api').glob(f'*_eros_{task}.json')).read_text())
+  def node(graph,kind):
+   return next(item['inputs'] for item in graph.values() if item['class_type']==kind)
+  def upstream(graph,inputs,key):
+   return graph[inputs[key][0]]
+  audio=graph('t2a')
+  self.assertEqual(upstream(audio,node(audio,'SaveAudioAdvanced'),'audio')['class_type'],'VAEDecodeAudio')
+  self.assertNotIn('VAEDecode',[item['class_type'] for item in audio.values()])
+  for task,encoder in [('a2v','MiniMaxH3AddGuide'),('v2v','ACDEVH3ReferenceVideo')]:
+   api=graph(task)
+   for key in ('positive','negative'):
+    conditioning=upstream(api,node(api,'CFGGuider'),key)
+    self.assertEqual(conditioning['class_type'],encoder)
+    port,loader=('audio','LoadAudio') if task=='a2v' else ('video','LoadVideo')
+    self.assertEqual(upstream(api,conditioning['inputs'],port)['class_type'],loader)
  def test_manifests_and_graphs(self):
   for v in (ROOT/'versions').iterdir():
    schemas=json.loads((v/'node-input-schemas.json').read_text())
@@ -62,7 +86,9 @@ class BundleTests(unittest.TestCase):
     api=json.loads((v/item['api']).read_text());ui=json.loads((v/item['ui']).read_text());nodes,edges,promoted=flatten(ui)
     controls=[k for k,n in api.items() if n['class_type']=='ACDEVVideoControls'];self.assertEqual(len(controls),1);control=controls[0]
     self.assertTrue(api[control]['inputs']['negative_prompt'])
-    seeds=[k for k,n in api.items() if n['class_type']=='ACDEVRandomSeed'];self.assertEqual(len(seeds),1);seed=seeds[0]
+    media_task=item['task'] in ('a2v','t2a','v2v')
+    seed_kind='ACDEVFreshSeed' if media_task else 'ACDEVRandomSeed'
+    seeds=[k for k,n in api.items() if n['class_type']==seed_kind];self.assertEqual(len(seeds),1);seed=seeds[0]
     self.assertEqual(sorted(map(int,api)),sorted(nodes))
     self.assertEqual(edges,{(int(v_[0]),v_[1],int(k),name) for k,n in api.items() for name,v_ in n['inputs'].items() if isinstance(v_,list)})
     owner={**({'exact_frame':'ACDEVVideoControls'} if item['task']=='i2v' else {}),'width':'ACDEVVideoControls','height':'ACDEVVideoControls','duration':'ACDEVVideoControls','negative_prompt':'ACDEVVideoControls','seed':'ACDEVRandomSeed','steps':'BasicScheduler','cfg':'CFGGuider'}
@@ -73,8 +99,8 @@ class BundleTests(unittest.TestCase):
     sg=ui['definitions']['subgraphs'][0];(outer,)=[n for n in ui['nodes'] if n['type']==sg['id']]
     self.assertEqual(len([i for i in outer['inputs'] if i.get('widget')]),len(outer['widgets_values']),'one value per widget slot or the UI shifts values')
     titles=[n.get('title') for n in ui['nodes']]
-    h3='MiniMaxH3ImageToVideo' in json.dumps(api)
-    self.assertEqual(titles,['01 · Describe your shot']+(['Starting image'] if item['task']=='i2v' else [])+['02 · Shot settings','03 · Your video']+(['About speed and length'] if h3 else []))
+    h3='MiniMaxH3SigmaShift' in json.dumps(api)
+    self.assertEqual(titles,['01 · Describe your shot']+{'i2v':['Starting image'],'a2v':['Guide audio'],'v2v':['Reference video']}.get(item['task'],[])+['02 · Shot settings','03 · Your audio' if item['task']=='t2a' else '03 · Your video']+(['About speed and length'] if h3 else []))
     if h3:  # speed defaults: SigmaShift -> int8 attention -> sparse attention -> scheduler and guider
      (shift,)=[k for k,n in api.items() if n['class_type']=='MiniMaxH3SigmaShift'];(backend,)=[k for k,n in api.items() if n['class_type']=='ModelAttentionBackend'];(sparse,)=[k for k,n in api.items() if n['class_type']=='BlockSparseAttention']
      self.assertEqual(api[backend]['inputs'],{'model':[shift,0],'attention':'comfy kitchen attention'})
@@ -83,8 +109,8 @@ class BundleTests(unittest.TestCase):
      (s_ui,)=[n for n in sg['nodes'] if n['type']=='BlockSparseAttention'];self.assertEqual(s_ui['widgets_values'],['sol-attn',1.3,0.2,1.0,'',12288,256,'exact_kv_and_rows',False])
      (note,)=[n for n in ui['nodes'] if n['type']=='MarkdownNote'];self.assertIn('tau',note['widgets_values'][0])
      self.assertEqual(api[control]['inputs']['duration'],30.0)  # spots need 30 s
-    self.assertEqual(api[seed]['inputs'],{'seed':0})  # API default: server-side random seed
-    self.assertRegex(Path(item['ui']).name,r'^\d\d [A-Z][\w -]+ - (Image|Text) to Video\.json$')
+    self.assertEqual(api[seed]['inputs'],{} if media_task else {'seed':0})  # API default: server-side random seed
+    self.assertRegex(Path(item['ui']).name,r'^\d\d [A-Z][\w -]+ - (Image to Video|Text to Video|Text to Audio|Audio to Video|Reference Video to Video)\.json$')
     for k,n in api.items():
      self.assertEqual(n['class_type'],nodes[int(k)]['type'])
      if n['class_type'] in schemas:

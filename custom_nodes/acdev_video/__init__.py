@@ -105,3 +105,47 @@ NODE_CLASS_MAPPINGS['ACDEVSaveVideo']=SaveVideo
 NODE_DISPLAY_NAME_MAPPINGS['ACDEVSaveVideo']='Save MP4 (with actual random seed)'
 
 WEB_DIRECTORY='./web'
+
+class FreshSeed(RandomSeed):
+    """One server-side draw per execution, shared by the sampler and saver."""
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {'required': {}}
+
+    def run(self):
+        return super().run(0)
+
+
+class ReferenceVideoConditioning:
+    """Adapt a ComfyUI video upload to H3's numbered 24 fps reference inputs."""
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {'required': {
+            'clip': ('CLIP',), 'vae': ('VAE',), 'audio_vae': ('VAE',),
+            'video': ('VIDEO',), 'prompt': ('STRING', {'multiline': True}),
+            **{key: ('INT', {'forceInput': True}) for key in ('width', 'height', 'length')},
+        }}
+
+    RETURN_TYPES = ('CONDITIONING', 'LATENT')
+    FUNCTION = 'run'
+    CATEGORY = 'ACDEV/Video'
+
+    def run(self, clip, vae, audio_vae, video, prompt, width, height, length):
+        from comfy_extras.nodes_minimax_h3 import MiniMaxH3ReferenceToVideo
+        if not 2 <= video.get_duration() <= 15:
+            raise ValueError('Upload a reference clip between 2 and 15 seconds long.')
+        media = video.get_components()
+        fps = float(media.frame_rate)
+        frames = media.images
+        if fps != 24:
+            count = max(1, round(len(frames) * 24 / fps))
+            frames = frames[[min(len(frames) - 1, int(i * fps / 24)) for i in range(count)]]
+        return MiniMaxH3ReferenceToVideo.execute(
+            clip=clip, vae=vae, audio_vae=audio_vae, prompt=prompt,
+            width=width, height=height, length=length,
+            ref_videos={'ref_video_1': frames},
+            ref_video_audios={'ref_video_audio_1': media.audio},
+        ).result
+
+
+NODE_CLASS_MAPPINGS.update(ACDEVFreshSeed=FreshSeed, ACDEVH3ReferenceVideo=ReferenceVideoConditioning)

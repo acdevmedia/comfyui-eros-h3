@@ -19,12 +19,17 @@ Image and text to video with sound, using [10Eros-Max H3 beta7 fix1](https://hug
 | 02 Eros - Text to Video | 10Eros beta7 fix1 | 8 | Recommended |
 | 03 Standard 20-step - Image to Video | Base MiniMax H3 | 20 | Comparison, slower |
 | 04 Standard 20-step - Text to Video | Base MiniMax H3 | 20 | Comparison, slower |
+| 05 Eros - Text to Audio | 10Eros beta7 fix1 | 8 | Describe sound or dialogue and save FLAC |
+| 06 Eros - Audio to Video | 10Eros beta7 fix1 | 8 | Upload guide audio and describe the visuals |
+| 07 Eros - Reference Video to Video | 10Eros beta7 fix1 | 8 | Upload a 2–15 s reference clip and describe the change |
+
+Workflows 05–07 draw a fresh seed on the server for every queued execution, including repeated API submissions. Workflow 05 samples joint audio and video latents and decodes only the soundtrack. Workflow 06 anchors the uploaded audio at frame zero and saves the model’s decoded soundtrack in the MP4. Set Duration to your guide length to cover the track. Workflow 07 conditions on the clip’s frames and its soundtrack when present. Reference adherence and lip sync on beta7 fix1 still need GPU evaluation. For API jobs, upload the media to ComfyUI and replace `guide.wav` or `reference.mp4` with the returned filename.
 
 No workflow loads a LoRA. The turbo is already merged into 10Eros, and the separate Comfy-Org turbo adapters (which also reduced motion) were removed.
 
 ## The canvas
 
-Every workflow has the same four panels as the LTX and Eros bundles:
+The four original workflows use the same panels as the LTX and Eros bundles:
 
 - **01 · Describe your shot**: the prompt. H3 also generates the audio from it, so describe the sound and any dialogue.
 - **Starting image** (image-to-video only): upload your own image. `reference.png` is only a placeholder.
@@ -40,7 +45,7 @@ Every workflow has the same four panels as the LTX and Eros bundles:
 - **03 · Your video**: the MP4 (24 fps, with audio). The seed actually used is saved in its metadata.
 - **About speed and length**: the [Speed and length](#speed-and-length) section below, on the canvas.
 
-API graphs in `versions/h3-beta7-fix1/api/` use seed 0, which makes the server draw a fresh random seed per job.
+The four original API graphs in `versions/h3-beta7-fix1/api/` use seed 0, which makes the server draw a fresh random seed per job.
 
 ## Speed and length
 
