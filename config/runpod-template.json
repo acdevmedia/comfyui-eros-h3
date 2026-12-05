@@ -1,10 +1,10 @@
 {
-  "name": "ACDEV 10Eros H3 beta7 fix1 ComfyUI Video",
+  "name": "10Eros H3 ComfyUI Video One-Click",
   "imageName": "ghcr.io/acdevmedia/erosh3-comfyui:h3-beta7-fix1",
   "containerDiskInGb": 200,
   "volumeInGb": 0,
   "volumeMountPath": "/workspace",
-  "isPublic": false,
+  "isPublic": true,
   "isServerless": false,
   "ports": [
     "8188/http",
@@ -19,5 +19,6 @@
     "COPYPARTY_PASSWORD": "{{ RUNPOD_SECRET_COPYPARTY_SECRET }}",
     "HF_TOKEN": "{{ RUNPOD_SECRET_HUGGINGFACE_TOKEN }}"
   },
-  "category": "NVIDIA"
+  "category": "NVIDIA",
+  "templateId": "dcd152y1fy"
 }

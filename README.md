@@ -1,13 +1,17 @@
 # 10Eros H3 video for ComfyUI on Runpod
 
+![10Eros H3 video for ComfyUI on Runpod](docs/banner.png)
+
+**[Deploy on Runpod](https://console.runpod.io/deploy?template=dcd152y1fy)** · New to Runpod? Start with the [short guide](docs/runpod-readme.md).
+
 Image and text to video with sound, using [10Eros-Max H3 beta7 fix1](https://huggingface.co/TenStrip/10Eros-Max) (MiniMax H3 with an 8-step turbo merged in), in ComfyUI on Runpod.
 
 - **Image:** `ghcr.io/acdevmedia/erosh3-comfyui:h3-beta7-fix1`. Every passing `develop` build moves this tag forward. `sha-<full commit>` tags pin a single build.
-- **Status:** generation, speed defaults and 30 s clips have been run on an A100 80 GB (see [validation](docs/VALIDATION.md)). The Runpod template is private; public Hub submission is deferred.
+- **Status:** generation, speed defaults and 30 s clips have been run on an A100 80 GB (see [validation](docs/VALIDATION.md)). The Runpod template is public; Hub submission is deferred.
 
 ## Quick start
 
-1. Deploy the **ACDEV 10Eros H3 beta7 fix1 ComfyUI Video** template on an **80 GB GPU** (A100 80 GB tested; H100 or RTX PRO 6000 Blackwell should be faster). It needs a CUDA 13 host driver and a 200 GB container disk.
+1. Deploy the **10Eros H3 ComfyUI Video One-Click** template on an **80 GB GPU** (A100 80 GB tested; H100 or RTX PRO 6000 Blackwell should be faster). It needs a CUDA 13 host driver and a 200 GB container disk.
 2. On first boot the pod downloads and verifies about 63 GB of models, then starts ComfyUI on port **8188**. Download progress in the log is not generation progress.
 3. In ComfyUI open **Workflows → H3 video (10Eros beta7 fix1)**, write your prompt, add a starting image for image-to-video, and queue.
 
@@ -123,7 +127,7 @@ Protect access to port 8188 through your Runpod proxy and access settings.
   - runs the source checks and builds the image;
   - starts ComfyUI on the CPU to validate every API graph against the real node schemas (`scripts/smoke-schemas.py`, no weights needed);
   - then publishes the model tag and `sha-<commit>`.
-- **Runpod template:** `python3 scripts/create-runpod-template.py` prints the payload from `config/runpod-template.json`. Add `--apply` (with `RUNPOD_API_KEY`) to create or update the private template. It only accepts the model tag, never a digest or `sha-` tag. For a private registry, pass `--registry-auth-id`.
+- **Runpod template:** `python3 scripts/create-runpod-template.py --dry-run` prints the payload from `config/runpod-template.json` and the short Runpod README in `docs/runpod-readme.md`; without `--dry-run` (and with `RUNPOD_API_KEY` in the environment or `.env`) it creates or updates the public template through Runpod's GraphQL API, including the port labels. It only accepts the model tag, never a digest or `sha-` tag.
 - **New model generation:** add it as its own `versions/<version>/` profile with its own image tag. `VIDEO_VERSION` identifies the image; it cannot switch models.
 
 More detail: [research and design decisions](docs/research.md), [validation record](docs/VALIDATION.md).
